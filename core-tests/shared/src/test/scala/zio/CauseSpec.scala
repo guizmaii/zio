@@ -378,6 +378,17 @@ object CauseSpec extends ZIOBaseSpec {
           die.failureOrCause.toOption.exists(_ eq die)
         )
       },
+      test("foldFailureOrCause gives the result of failureOrCause.fold") {
+        assertTrue(
+          tableCauses.forall { c =>
+            val folded = c.foldFailureOrCause[Either[String, Cause[Nothing]]](Left(_), Right(_))
+            sameEither(folded, c.failureOrCause)
+          },
+          fail1.foldFailureOrCause(identity, _ => "no failure") == "e1",
+          Then(die, fail1).foldFailureOrCause(identity, _ => "no failure") == "e1",
+          die.foldFailureOrCause(_ => false, _ eq die)
+        )
+      },
       test("isInterruptedOnly matches the IsInterruptedOnly folder") {
         assertTrue(
           tableCauses.forall(c => c.isInterruptedOnly == referenceFold(c)(Cause.Folder.IsInterruptedOnly)),

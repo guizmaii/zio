@@ -284,7 +284,7 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
     failure: E => ZLayer[RIn1, E1, ROut2],
     success: ZEnvironment[ROut] => ZLayer[RIn1, E1, ROut2]
   )(implicit ev: CanFail[E], trace: Trace): ZLayer[RIn1, E1, ROut2] =
-    foldCauseLayer(_.failureOrCause.fold(failure, ZLayer.failCause(_)), success)
+    foldCauseLayer(_.foldFailureOrCause(failure, ZLayer.failCause(_)), success)
 
   /**
    * Builds this layer, then builds the layer returned by `failure` with the

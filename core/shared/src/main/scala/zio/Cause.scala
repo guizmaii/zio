@@ -177,6 +177,18 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
   }
 
   /**
+   * Applies `failure` to the first checked error if there is one, otherwise
+   * applies `cause` to this cause, which then contains only `Die` or
+   * `Interrupt` causes. It gives the result of `failureOrCause` folded with the
+   * same two functions, without building the `Either`.
+   */
+  private[zio] final def foldFailureOrCause[Z](failure: E => Z, cause: Cause[Nothing] => Z): Z = {
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self)
+    if (fail eq null) cause(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+    else failure(fail.asInstanceOf[Fail[E]].value)
+  }
+
+  /**
    * Retrieve the first checked error and its trace on the `Left` if available,
    * if there are no checked errors return the rest of the `Cause` that is known
    * to contain only `Die` or `Interrupt` causes.
