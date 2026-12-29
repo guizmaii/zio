@@ -6085,6 +6085,34 @@ object ZStreamSpec extends ZIOBaseSpec {
               ran <- ran.get
             } yield assertTrue(ran, exit == Exit.succeed(Chunk("inner")))
           },
+          test("a finalizer outside a provideEnvironment sees the outer environment when the stream stops early") {
+            for {
+              seen <- Ref.make(0)
+              _ <- ZStream(1, 2)
+                     .provideEnvironment(ZEnvironment(101))
+                     .ensuring(ZIO.serviceWithZIO[Int](seen.set))
+                     .take(1)
+                     .runDrain
+                     .provideEnvironment(ZEnvironment(1))
+              seen <- seen.get
+            } yield assertTrue(seen == 1)
+          },
+          test("a finalizer outside a provideEnvironment sees the outer environment when the stream is interrupted") {
+            for {
+              seen    <- Ref.make(0)
+              started <- Promise.make[Nothing, Unit]
+              fiber <- ZStream
+                         .fromZIO(started.succeed(()) *> ZIO.never)
+                         .provideEnvironment(ZEnvironment(101))
+                         .ensuring(ZIO.serviceWithZIO[Int](seen.set))
+                         .runDrain
+                         .provideEnvironment(ZEnvironment(1))
+                         .fork
+              _    <- started.await
+              _    <- fiber.interrupt
+              seen <- seen.get
+            } yield assertTrue(seen == 1)
+          },
           test("nested finalizers each see the environment provided around them") {
             for {
               seen <- Ref.make(List.empty[Int])
